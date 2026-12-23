@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f6f0">
   <title>Laundry Room</title>
-  <link rel="stylesheet" href="./styles.css">
-  <script src="./config.js" defer></script>
-  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./styles.css?v=2">
+  <script src="./config.js?v=2" defer></script>
+  <script type="module" src="./app.js?v=2"></script>
 </head>
 <body>
   <header class="top"><div class="wrap brand"><span class="brand-icon" aria-hidden="true">✳</span> Hostel Laundry</div></header>
@@ -19,14 +19,24 @@
     </section>
     <section id="account" class="account" aria-label="Laundry account" hidden>
       <form id="sign-in" hidden>
-        <label for="email">Email address</label>
         <div class="account-row">
-          <input id="email" name="email" type="email" autocomplete="email" required>
-          <button type="submit">Email me a sign-in link</button>
+          <div class="account-field">
+            <label for="username">Username</label>
+            <input id="username" type="text" autocomplete="username" autocapitalize="none"
+              pattern="[A-Za-z0-9_]{3,24}" title="3–24 letters, numbers, or underscores" required>
+          </div>
+          <div class="account-field">
+            <label for="password">Password</label>
+            <input id="password" type="password" autocomplete="current-password" minlength="8" required>
+          </div>
+        </div>
+        <div class="account-row account-buttons">
+          <button type="submit" value="sign-in">Sign in</button>
+          <button type="submit" value="sign-up">Create account</button>
         </div>
       </form>
       <div id="signed-in" class="account-row" hidden>
-        <span id="account-email"></span>
+        <span id="account-username"></span>
         <button id="sign-out" type="button">Sign out</button>
       </div>
       <p id="account-feedback" role="status"></p>

@@ -152,7 +152,7 @@ async function connect() {
       session = nextSession;
       signIn.hidden = Boolean(session);
       signedIn.hidden = !session;
-      document.querySelector("#account-email").textContent = session?.user.email || "";
+      document.querySelector("#account-username").textContent = session?.user.email?.split("@")[0] || "";
       if (changed) {
         accountFeedback.textContent = "";
         sessionVersion += 1;
@@ -168,19 +168,32 @@ async function connect() {
 
 signIn.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const button = signIn.querySelector("button");
-  button.disabled = true;
-  accountFeedback.textContent = "Sending sign-in link…";
+  const creating = event.submitter?.value === "sign-up";
+  const buttons = signIn.querySelectorAll("button");
+  const username = document.querySelector("#username").value.toLowerCase();
+  const password = document.querySelector("#password");
+  const credentials = {
+    email: `${username}@accounts.hostel-laundry.invalid`,
+    password: password.value,
+  };
+
+  for (const button of buttons) button.disabled = true;
+  accountFeedback.textContent = creating ? "Creating your account…" : "Signing in…";
   try {
-    const { error } = await client.auth.signInWithOtp({
-      email: document.querySelector("#email").value.trim(),
-      options: { emailRedirectTo: new URL("./", location.href).href },
-    });
-    accountFeedback.textContent = error ? error.message : "Check your email for a sign-in link.";
-  } catch {
-    accountFeedback.textContent = "Couldn’t send a sign-in link. Please try again.";
+    const { data, error } = creating
+      ? await client.auth.signUp(credentials)
+      : await client.auth.signInWithPassword(credentials);
+    if (error) throw error;
+    if (!data.session) throw new Error("Account sign-up is currently unavailable.");
+    password.value = "";
+    accountFeedback.textContent = "";
+  } catch (error) {
+    accountFeedback.textContent = error.code === "invalid_credentials"
+      ? "Check your username and password."
+      : error.code === "user_already_exists" ? "That username is already taken."
+      : error.message || "Couldn’t sign in. Please try again.";
   } finally {
-    button.disabled = false;
+    for (const button of buttons) button.disabled = false;
   }
 });
 

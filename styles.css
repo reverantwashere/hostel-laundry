@@ -67,3 +67,6 @@ footer { padding-bottom: 24px; }
     to { transform: rotate(360deg); }
   }
 }
+.account-field { flex: 1 1 180px; min-width: 0; }
+.account-field input { width: 100%; }
+.account-buttons { margin-top: 10px; }
