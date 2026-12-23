@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f6f0">
   <title>Laundry Room</title>
-  <link rel="stylesheet" href="./styles.css?v=3">
+  <link rel="stylesheet" href="./styles.css?v=4">
   <script src="./config.js?v=2" defer></script>
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=4"></script>
 </head>
 <body>
   <header class="top"><div class="wrap brand"><span class="brand-icon" aria-hidden="true">✳</span> Hostel Laundry</div></header>
@@ -18,25 +18,76 @@
       <p class="subtitle">Check what’s free before you head downstairs.</p>
     </section>
     <section id="account" class="account" aria-label="Laundry account" hidden>
-      <form id="sign-in" hidden>
+      <form id="sign-in" aria-label="Sign in" hidden>
         <div class="account-row">
           <div class="account-field">
-            <label for="username">Username</label>
-            <input id="username" type="text" autocomplete="username" autocapitalize="none"
-              pattern="[A-Za-z0-9_]{3,24}" title="3–24 letters, numbers, or underscores" required>
+            <label for="sign-in-email">Email</label>
+            <input id="sign-in-email" type="email" autocomplete="email" autocapitalize="none" required>
           </div>
           <div class="account-field">
-            <label for="password">Password</label>
-            <input id="password" type="password" autocomplete="current-password" minlength="8" required>
+            <label for="sign-in-password">Password</label>
+            <input id="sign-in-password" type="password" autocomplete="current-password" minlength="8" required>
           </div>
         </div>
         <div class="account-row account-buttons">
-          <button type="submit" value="sign-in">Sign in</button>
-          <button type="submit" value="sign-up">Create account</button>
+          <button type="submit">Sign in</button>
+          <button type="button" id="show-sign-up">Create account</button>
+          <button type="button" id="forgot-password">Forgot password?</button>
+        </div>
+      </form>
+      <form id="sign-up" aria-label="Create account" hidden>
+        <div class="account-row">
+          <div class="account-field">
+            <label for="sign-up-name">Name</label>
+            <input id="sign-up-name" type="text" autocomplete="name" minlength="2" maxlength="40"
+              title="Shown on the dashboard to other residents" required>
+          </div>
+          <div class="account-field">
+            <label for="sign-up-email">Email</label>
+            <input id="sign-up-email" type="email" autocomplete="email" autocapitalize="none" required>
+          </div>
+          <div class="account-field">
+            <label for="sign-up-password">Password</label>
+            <input id="sign-up-password" type="password" autocomplete="new-password" minlength="8" required>
+          </div>
+        </div>
+        <div class="account-row account-buttons">
+          <button type="submit">Create account</button>
+          <button type="button" id="show-sign-in">I already have an account</button>
+        </div>
+      </form>
+      <form id="reset-request" aria-label="Reset password" hidden>
+        <p class="account-hint">Enter your email and we’ll send you a link to reset your password.</p>
+        <div class="account-row">
+          <div class="account-field">
+            <label for="reset-email">Email</label>
+            <input id="reset-email" type="email" autocomplete="email" autocapitalize="none" required>
+          </div>
+        </div>
+        <div class="account-row account-buttons">
+          <button type="submit">Send reset link</button>
+          <button type="button" id="reset-request-cancel">Back to sign in</button>
+        </div>
+      </form>
+      <form id="reset-password" aria-label="Choose a new password" hidden>
+        <p class="account-hint">Choose a new password for your account.</p>
+        <div class="account-row">
+          <div class="account-field">
+            <label for="new-password">New password</label>
+            <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+          </div>
+          <div class="account-field">
+            <label for="confirm-password">Confirm password</label>
+            <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" required>
+          </div>
+        </div>
+        <div class="account-row account-buttons">
+          <button type="submit">Update password</button>
+          <button type="button" id="reset-password-cancel">Cancel</button>
         </div>
       </form>
       <div id="signed-in" class="account-row" hidden>
-        <span id="account-username"></span>
+        <span id="account-name"></span>
         <button id="turn-alerts" type="button" hidden>Enable turn alerts</button>
         <button id="sign-out" type="button">Sign out</button>
       </div>

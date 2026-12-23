@@ -56,7 +56,7 @@ footer { padding-bottom: 24px; }
 .account-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .account input { flex: 1 1 180px; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
 .account button { padding-inline: 12px; }
-#account-email { overflow-wrap: anywhere; }
+#account-name { overflow-wrap: anywhere; }
 #account-feedback, .queue-info { margin: 8px 0 0; color: var(--muted); font-size: .83rem; }
 #account-feedback:empty { display: none; }
 .queue-action { width: 100%; margin-top: 8px; }
@@ -67,6 +67,7 @@ footer { padding-bottom: 24px; }
     to { transform: rotate(360deg); }
   }
 }
+.account-hint { margin: 0 0 10px; color: var(--muted); font-size: .83rem; }
 .account-field { flex: 1 1 180px; min-width: 0; }
 .account-field input { width: 100%; }
 .account-buttons { margin-top: 10px; }

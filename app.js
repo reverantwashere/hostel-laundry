@@ -7,7 +7,11 @@ const feedback = document.querySelector("#feedback");
 const template = document.querySelector("#machine-template");
 const account = document.querySelector("#account");
 const signIn = document.querySelector("#sign-in");
+const signUp = document.querySelector("#sign-up");
+const resetRequest = document.querySelector("#reset-request");
+const resetPassword = document.querySelector("#reset-password");
 const signedIn = document.querySelector("#signed-in");
+const accountName = document.querySelector("#account-name");
 const accountFeedback = document.querySelector("#account-feedback");
 const cards = new Map();
 const turnNotice = document.querySelector("#turn-notice");
@@ -22,6 +26,7 @@ let refreshing = false;
 let updating = false;
 let sessionVersion = 0;
 let updateVersion = 0;
+let passwordRecovery = false;
 
 document.querySelector("#mode").textContent = shared
   ? "Shared laundry room · Status refreshes every 5 seconds."
@@ -68,7 +73,8 @@ function render() {
     card.querySelector(".badge").textContent = !row ? "Unknown" : busy ? "Occupied" : reserved ? "Reserved" : "Free";
     const detail = card.querySelector(".detail");
     detail.hidden = !row;
-    detail.textContent = busy ? `${Math.ceil(remaining / 60000)} min left`
+    detail.textContent = busy
+      ? `${row?.occupied_by_name ? `In use by ${row.occupied_by_name} · ` : ""}${Math.ceil(remaining / 60000)} min left`
       : yourTurn ? `Your turn · Start within ${formatTime(claimRemaining)}`
       : canStart ? "Mark as occupied for"
       : reserved ? "Reserved for the next person" : "Sign in to start a wash";
@@ -77,8 +83,12 @@ function render() {
 
     const queueInfo = card.querySelector(".queue-info");
     queueInfo.hidden = !shared || !row || (!busy && !queued);
-    queueInfo.textContent = position ? `You’re #${position} on the waitlist`
-      : queued ? `${row.queue_count} waiting` : canAct ? "" : "Sign in to join the waitlist";
+    const waiting = row?.queue_names?.length
+      ? `Waiting: ${row.queue_names.join(", ")}`
+      : queued ? `${row.queue_count} waiting` : "";
+    queueInfo.textContent = position
+      ? `You’re #${position} on the waitlist${waiting ? ` · ${waiting}` : ""}`
+      : waiting || (canAct ? "" : "Sign in to join the waitlist");
 
     const queueAction = card.querySelector(".queue-action");
     queueAction.hidden = !shared || !canAct || (!busy && !reserved) || (busy && row?.mine);
@@ -202,6 +212,47 @@ async function updateMachine(id, action, minutes) {
   }
 }
 
+function showView(view) {
+  signIn.hidden = view !== "sign-in";
+  signUp.hidden = view !== "sign-up";
+  resetRequest.hidden = view !== "reset-request";
+  resetPassword.hidden = view !== "reset-password";
+  signedIn.hidden = view !== "signed-in";
+}
+
+function redirectUrl() {
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
+function displayName(user) {
+  return user?.user_metadata?.display_name || "Resident";
+}
+
+function validEmail(email) {
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function passwordProblem(value) {
+  if (value.length < 8) return "Use a password of at least 8 characters.";
+  if (new TextEncoder().encode(value).length > 72) return "Use a password of at most 72 characters.";
+  return "";
+}
+
+function authErrorMessage(error) {
+  switch (error?.code) {
+    case "invalid_credentials": return "Check your email and password.";
+    case "email_not_confirmed": return "Check your email to confirm your account, then sign in.";
+    case "user_already_exists":
+    case "email_exists": return "An account with this email already exists. Try signing in.";
+    case "weak_password": return "Use a stronger password of at least 8 characters.";
+    case "email_address_invalid": return "Enter a valid email address.";
+    case "over_email_send_rate_limit":
+    case "over_request_rate_limit": return "Too many requests. Wait a few minutes and try again.";
+    case "signup_disabled": return "New sign-ups are currently unavailable.";
+    default: return error?.message || "Couldn’t complete that request. Please try again.";
+  }
+}
+
 async function connect() {
   account.hidden = false;
   accountFeedback.textContent = "Connecting to accounts…";
@@ -211,9 +262,14 @@ async function connect() {
     client.auth.onAuthStateChange((event, nextSession) => {
       const changed = event === "INITIAL_SESSION" || session?.user.id !== nextSession?.user.id;
       session = nextSession;
-      signIn.hidden = Boolean(session);
-      signedIn.hidden = !session;
-      document.querySelector("#account-username").textContent = session?.user.email?.split("@")[0] || "";
+      if (event === "PASSWORD_RECOVERY") passwordRecovery = true;
+      accountName.textContent = displayName(session?.user);
+      if (session) {
+        showView(passwordRecovery ? "reset-password" : "signed-in");
+      } else {
+        passwordRecovery = false;
+        showView("sign-in");
+      }
       if (changed) {
         accountFeedback.textContent = "";
         sessionVersion += 1;
@@ -228,35 +284,171 @@ async function connect() {
   }
 }
 
+for (const [trigger, view] of [
+  ["#show-sign-up", "sign-up"],
+  ["#show-sign-in", "sign-in"],
+  ["#reset-request-cancel", "sign-in"],
+]) {
+  document.querySelector(trigger).addEventListener("click", () => {
+    accountFeedback.textContent = "";
+    showView(view);
+  });
+}
+
+document.querySelector("#forgot-password").addEventListener("click", () => {
+  accountFeedback.textContent = "";
+  document.querySelector("#reset-email").value = signIn.querySelector("#sign-in-email").value.trim();
+  showView("reset-request");
+});
+
 signIn.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const creating = event.submitter?.value === "sign-up";
+  const emailInput = signIn.querySelector("#sign-in-email");
+  const password = signIn.querySelector("#sign-in-password");
+  const email = emailInput.value.trim();
+  if (!validEmail(email)) {
+    accountFeedback.textContent = "Enter a valid email address.";
+    emailInput.focus();
+    return;
+  }
+  const problem = passwordProblem(password.value);
+  if (problem) {
+    accountFeedback.textContent = problem;
+    password.focus();
+    return;
+  }
   const buttons = signIn.querySelectorAll("button");
-  const username = document.querySelector("#username").value.toLowerCase();
-  const password = document.querySelector("#password");
-  const credentials = {
-    email: `${username}@accounts.hostel-laundry.invalid`,
-    password: password.value,
-  };
-
   for (const button of buttons) button.disabled = true;
-  accountFeedback.textContent = creating ? "Creating your account…" : "Signing in…";
+  accountFeedback.textContent = "Signing in…";
   try {
-    const { data, error } = creating
-      ? await client.auth.signUp(credentials)
-      : await client.auth.signInWithPassword(credentials);
+    const { error } = await client.auth.signInWithPassword({ email, password: password.value });
     if (error) throw error;
-    if (!data.session) throw new Error("Account sign-up is currently unavailable.");
     password.value = "";
     accountFeedback.textContent = "";
   } catch (error) {
-    accountFeedback.textContent = error.code === "invalid_credentials"
-      ? "Check your username and password."
-      : error.code === "user_already_exists" ? "That username is already taken."
-      : error.message || "Couldn’t sign in. Please try again.";
+    accountFeedback.textContent = authErrorMessage(error);
   } finally {
     for (const button of buttons) button.disabled = false;
   }
+});
+
+signUp.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const nameInput = signUp.querySelector("#sign-up-name");
+  const emailInput = signUp.querySelector("#sign-up-email");
+  const password = signUp.querySelector("#sign-up-password");
+  const display = nameInput.value.replace(/\s+/g, " ").trim();
+  const email = emailInput.value.trim();
+  if (display.length < 2 || display.length > 40) {
+    accountFeedback.textContent = "Enter the name you want shown on the dashboard (2–40 characters).";
+    nameInput.focus();
+    return;
+  }
+  if (!validEmail(email)) {
+    accountFeedback.textContent = "Enter a valid email address.";
+    emailInput.focus();
+    return;
+  }
+  const problem = passwordProblem(password.value);
+  if (problem) {
+    accountFeedback.textContent = problem;
+    password.focus();
+    return;
+  }
+  const buttons = signUp.querySelectorAll("button");
+  for (const button of buttons) button.disabled = true;
+  accountFeedback.textContent = "Creating your account…";
+  try {
+    const { data, error } = await client.auth.signUp({
+      email,
+      password: password.value,
+      options: { data: { display_name: display }, emailRedirectTo: redirectUrl() },
+    });
+    if (error) throw error;
+    if (data.user && data.user.identities && data.user.identities.length === 0) {
+      accountFeedback.textContent = authErrorMessage({ code: "user_already_exists" });
+      return;
+    }
+    password.value = "";
+    if (data.session) {
+      accountFeedback.textContent = "";
+    } else {
+      signUp.reset();
+      signIn.querySelector("#sign-in-email").value = email;
+      showView("sign-in");
+      accountFeedback.textContent = "Check your email to confirm your account, then sign in.";
+    }
+  } catch (error) {
+    accountFeedback.textContent = authErrorMessage(error);
+  } finally {
+    for (const button of buttons) button.disabled = false;
+  }
+});
+
+resetRequest.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const emailInput = resetRequest.querySelector("#reset-email");
+  const email = emailInput.value.trim();
+  if (!validEmail(email)) {
+    accountFeedback.textContent = "Enter a valid email address.";
+    emailInput.focus();
+    return;
+  }
+  const buttons = resetRequest.querySelectorAll("button");
+  for (const button of buttons) button.disabled = true;
+  accountFeedback.textContent = "Sending reset link…";
+  try {
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl() });
+    if (error) throw error;
+    accountFeedback.textContent = "If an account exists for that email, we’ve sent a reset link.";
+  } catch (error) {
+    accountFeedback.textContent = authErrorMessage(error);
+  } finally {
+    for (const button of buttons) button.disabled = false;
+  }
+});
+
+resetPassword.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const password = resetPassword.querySelector("#new-password");
+  const confirm = resetPassword.querySelector("#confirm-password");
+  const problem = passwordProblem(password.value);
+  if (problem) {
+    accountFeedback.textContent = problem;
+    password.focus();
+    return;
+  }
+  if (password.value !== confirm.value) {
+    accountFeedback.textContent = "The passwords don’t match.";
+    confirm.focus();
+    return;
+  }
+  const buttons = resetPassword.querySelectorAll("button");
+  for (const button of buttons) button.disabled = true;
+  accountFeedback.textContent = "Updating password…";
+  try {
+    const { error } = await client.auth.updateUser({ password: password.value });
+    if (error) throw error;
+    passwordRecovery = false;
+    resetPassword.reset();
+    showView("signed-in");
+    accountFeedback.textContent = "Password updated. You’re signed in.";
+  } catch (error) {
+    accountFeedback.textContent = authErrorMessage(error);
+  } finally {
+    for (const button of buttons) button.disabled = false;
+  }
+});
+
+document.querySelector("#reset-password-cancel").addEventListener("click", async () => {
+  try {
+    await client.auth.signOut({ scope: "local" });
+  } catch {
+    // The recovery session ends either way.
+  }
+  passwordRecovery = false;
+  accountFeedback.textContent = "";
+  showView("sign-in");
 });
 
 document.querySelector("#sign-out").addEventListener("click", async (event) => {

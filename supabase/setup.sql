@@ -89,6 +89,10 @@ begin
       'id', m.id,
       'ends_at', m.ends_at,
       'mine', coalesce(m.occupied_by = auth.uid(), false),
+      'occupied_by_name', case when auth.uid() is not null and owner.id is not null
+        then coalesce(nullif(btrim(left(owner.raw_user_meta_data->>'display_name', 40)), ''), 'Resident') end,
+      'queue_names', case when auth.uid() is null then '[]'::jsonb
+        else coalesce(q.names, '[]'::jsonb) end,
       'queue_count', q.size,
       'my_position', q.my_position,
       'claim_until', case when q.size > 0 and (m.ends_at is null or m.ends_at <= checked_at)
@@ -96,13 +100,19 @@ begin
     ) order by m.id)
   ) into result
   from public.laundry_machines m
+  left join auth.users owner on owner.id = m.occupied_by
   cross join lateral (
     select count(*) as size,
       min(numbered.place) filter (where numbered.user_id = auth.uid()) as my_position,
-      min(numbered.joined_at) filter (where numbered.place = 1) as head_joined_at
+      min(numbered.joined_at) filter (where numbered.place = 1) as head_joined_at,
+      jsonb_agg(numbered.username order by numbered.place) as names
     from (
-      select w.user_id, w.joined_at, row_number() over (order by w.position) as place
-      from public.laundry_waitlist w where w.machine_id = m.id
+      select w.user_id, w.joined_at,
+        coalesce(nullif(btrim(left(u.raw_user_meta_data->>'display_name', 40)), ''), 'Resident') as username,
+        row_number() over (order by w.position) as place
+      from public.laundry_waitlist w
+      left join auth.users u on u.id = w.user_id
+      where w.machine_id = m.id
     ) numbered
   ) q;
   return result;
