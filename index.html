@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f0">
+  <title>Laundry Room</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="top"><div class="wrap brand"><span class="brand-icon" aria-hidden="true">✳</span> Hostel Laundry</div></header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="title">
+      <p class="eyebrow">THE HOSTEL</p>
+      <h1 id="title">Laundry room<span>.</span></h1>
+      <p class="subtitle">Check what’s free before you head downstairs.</p>
+    </section>
+    <section aria-labelledby="machines-title">
+      <div class="section-head">
+        <h2 id="machines-title">Washing machines</h2>
+        <p id="availability" class="availability" aria-live="polite">Checking availability…</p>
+      </div>
+      <div id="machines" class="grid"></div>
+      <p id="feedback" role="status"></p>
+    </section>
+    <footer id="mode"></footer>
+    <noscript>Enable JavaScript to use the laundry room dashboard.</noscript>
+  </main>
+  <template id="machine-template">
+    <article class="card">
+      <div class="card-head"><h3></h3><span class="badge"></span></div>
+      <div class="illustration" aria-hidden="true"><div class="washer"><div class="controls"></div><div class="door"><div class="water"></div></div></div></div>
+      <div class="machine-actions">
+        <p class="detail"></p>
+        <div class="durations" role="group">
+          <button type="button" data-minutes="15">15 min</button>
+          <button type="button" data-minutes="30">30 min</button>
+          <button type="button" data-minutes="45">45 min</button>
+        </div>
+        <button type="button" class="release" hidden>Mark as free</button>
+      </div>
+    </article>
+  </template>
+</body>
+</html>
