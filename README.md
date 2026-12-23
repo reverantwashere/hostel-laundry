@@ -2,7 +2,7 @@
 
 A mobile-friendly dashboard for four hostel washing machines. Select 15, 30, or 45 minutes to start a wash. The machine becomes free or reserved when the timer expires, and the person who started the wash can end it early.
 
-In shared mode, anyone can view machine availability. Residents sign in with a username and password to start a wash or join a machine’s waitlist. The queue is first come, first served. When a wash ends, the first person in line has priority until they start a wash or leave the waitlist. Queue positions are visible without sharing residents’ names or email addresses.
+In shared mode, anyone can view machine availability. Residents sign in with a username and password to start a wash or join a machine’s waitlist. The queue is first come, first served. When a wash ends, the first person in line has five minutes to start a wash. If they miss their turn or leave the waitlist, the next person gets five minutes. Your turn appears on the dashboard with a countdown. Where supported, you can enable browser alerts while the site is open. Queue positions are visible without sharing residents’ names or email addresses.
 
 ## Publish with GitHub Pages
 

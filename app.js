@@ -10,6 +10,10 @@ const signIn = document.querySelector("#sign-in");
 const signedIn = document.querySelector("#signed-in");
 const accountFeedback = document.querySelector("#account-feedback");
 const cards = new Map();
+const turnNotice = document.querySelector("#turn-notice");
+const turnAlerts = document.querySelector("#turn-alerts");
+const notifiedTurns = new Map();
+let notificationWorker;
 let client;
 let session;
 let state;
@@ -40,6 +44,7 @@ for (let id = 1; id <= 4; id += 1) {
 function render() {
   let free = 0;
   const now = Date.now() + clockOffset;
+  const turns = [];
   for (const [id, card] of cards) {
     const row = state?.[id];
     const remaining = Math.max(0, Date.parse(row?.ends_at) - now || 0);
@@ -48,7 +53,15 @@ function render() {
     const position = row?.my_position;
     const canAct = !shared || Boolean(session);
     const reserved = !busy && queued;
-    const canStart = canAct && !busy && (!reserved || position === 1);
+    const claimRemaining = Date.parse(row?.claim_until) - now;
+    const yourTurn = reserved && position === 1 && claimRemaining > 0;
+    const canStart = canAct && !busy && (!reserved || yourTurn);
+    if (yourTurn) {
+      turns.push(id);
+      notifyTurn(id, row.claim_until);
+    } else if (row && position !== 1) {
+      notifiedTurns.delete(id);
+    }
     if (row && !busy && !reserved) free += 1;
 
     card.dataset.busy = busy;
@@ -56,7 +69,8 @@ function render() {
     const detail = card.querySelector(".detail");
     detail.hidden = !row;
     detail.textContent = busy ? `${Math.ceil(remaining / 60000)} min left`
-      : canStart ? (reserved ? "Your turn. Choose a wash time." : "Mark as occupied for")
+      : yourTurn ? `Your turn · Start within ${formatTime(claimRemaining)}`
+      : canStart ? "Mark as occupied for"
       : reserved ? "Reserved for the next person" : "Sign in to start a wash";
     card.querySelector(".durations").hidden = !row || !canStart;
     card.querySelector(".release").hidden = !busy || !canAct || !row?.mine;
@@ -73,7 +87,54 @@ function render() {
     queueAction.setAttribute("aria-label", `${queueAction.textContent} for machine ${id}`);
     for (const button of card.querySelectorAll("button")) button.disabled = !row || updating;
   }
+  const notice = turns.length
+    ? `Your turn on ${turns.length === 1 ? "machine" : "machines"} ${turns.join(", ")}. Start before the countdown ends.`
+    : "";
+  turnNotice.hidden = !notice;
+  if (turnNotice.textContent !== notice) turnNotice.textContent = notice;
   availability.textContent = state ? `${free} of 4 free` : "Status unavailable";
+}
+
+function formatTime(milliseconds) {
+  const seconds = Math.ceil(milliseconds / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function notifyTurn(id, deadline) {
+  if (!notificationWorker || Notification.permission !== "granted" || notifiedTurns.get(id) === deadline) return;
+  notifiedTurns.set(id, deadline);
+  notificationWorker.showNotification(`Your turn on machine ${id}`, {
+    body: "Open the laundry room to start your wash before the reservation ends.",
+    tag: `laundry-turn-${id}`,
+  }).catch(() => notifiedTurns.delete(id));
+}
+
+async function connectAlerts() {
+  await navigator.serviceWorker.register("./notifications.js");
+  notificationWorker = await navigator.serviceWorker.ready;
+  turnAlerts.hidden = true;
+  render();
+}
+
+if ("Notification" in window && "serviceWorker" in navigator) {
+  turnAlerts.hidden = Notification.permission !== "default";
+  if (shared && Notification.permission === "granted") {
+    connectAlerts().catch(() => {});
+  }
+  turnAlerts.addEventListener("click", async () => {
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission === "granted") {
+        await connectAlerts();
+        accountFeedback.textContent = "Turn alerts are on while this site is open.";
+      } else if (permission === "denied") {
+        turnAlerts.hidden = true;
+        accountFeedback.textContent = "Browser alerts are blocked. Turn notices will still appear here.";
+      }
+    } catch {
+      accountFeedback.textContent = "Browser alerts are unavailable. Turn notices will still appear here.";
+    }
+  });
 }
 
 function readLocal() {
@@ -156,6 +217,7 @@ async function connect() {
       if (changed) {
         accountFeedback.textContent = "";
         sessionVersion += 1;
+        notifiedTurns.clear();
         state = null;
         render();
         setTimeout(refresh, 0);

@@ -70,3 +70,11 @@ footer { padding-bottom: 24px; }
 .account-field { flex: 1 1 180px; min-width: 0; }
 .account-field input { width: 100%; }
 .account-buttons { margin-top: 10px; }
+#turn-notice {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  color: #412681;
+  background: #eee3fb;
+  border-radius: 10px;
+  font-weight: 700;
+}
