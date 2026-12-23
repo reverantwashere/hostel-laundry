@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f6f0">
   <title>Laundry Room</title>
-  <link rel="stylesheet" href="./styles.css?v=5">
+  <link rel="stylesheet" href="./styles.css?v=6">
   <script src="./config.js?v=2" defer></script>
   <script type="module" src="./app.js?v=4"></script>
+  <script type="module" src="./tour.js"></script>
 </head>
 <body>
   <header class="top"><div class="wrap brand"><span class="brand-icon" aria-hidden="true">✳</span> Hostel Laundry</div></header>
@@ -102,26 +103,10 @@
       <div id="machines" class="grid"></div>
       <p id="feedback" role="status"></p>
     </section>
-    <section class="instructions" aria-labelledby="instructions-title">
-      <h2 id="instructions-title">How it works</h2>
-      <ol class="steps">
-        <li>
-          <h3>Check what’s free</h3>
-          <p>Each machine shows as Free, Occupied, or Reserved. This page refreshes every five seconds.</p>
-        </li>
-        <li>
-          <h3>Sign in to use a machine</h3>
-          <p>Create an account with your name, email, and a password, or sign in. Signed-in residents can see who is using each machine and who is on the waitlist; visitors see only availability and queue counts.</p>
-        </li>
-        <li>
-          <h3>Start a wash</h3>
-          <p>Choose 15, 30, or 45 minutes. The timer counts down, and the machine becomes free when it ends. If you finish early, select “Mark as free”.</p>
-        </li>
-        <li>
-          <h3>Wait for a machine</h3>
-          <p>If a machine is busy, join its waitlist. When a wash ends, the first person in line has five minutes to start; the countdown appears on their dashboard. If they miss their turn, the next person gets five minutes. Turn on browser alerts to be notified when it’s your turn.</p>
-        </li>
-      </ol>
+    <section class="tour-launcher" aria-labelledby="tour-launcher-title">
+      <h2 id="tour-launcher-title">Guided tour</h2>
+      <p class="tour-launcher-text">Explore how the dashboard works with a short visual walkthrough. All tour data is simulated.</p>
+      <button type="button" id="tour-open">Take the guided tour</button>
     </section>
     <footer id="mode"></footer>
     <noscript>Enable JavaScript to use the laundry room dashboard.</noscript>
@@ -143,5 +128,22 @@
       </div>
     </article>
   </template>
+  <div id="tour" class="tour" hidden aria-label="Guided tour" role="dialog" aria-modal="true">
+    <div class="tour-card">
+      <div class="tour-header">
+        <h2 id="tour-title">Guided tour</h2>
+        <span id="tour-progress" aria-live="polite">Step 1 of 14</span>
+      </div>
+      <div id="tour-stage" class="tour-stage" aria-live="polite"></div>
+      <p id="tour-text" class="tour-text"></p>
+      <div class="tour-controls">
+        <button type="button" id="tour-back">Back</button>
+        <button type="button" id="tour-skip">Skip</button>
+        <button type="button" id="tour-next">Next</button>
+        <button type="button" id="tour-restart">Restart</button>
+        <button type="button" id="tour-finish">Finish</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

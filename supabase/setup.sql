@@ -49,7 +49,7 @@ begin
     select w.* into head from public.laundry_waitlist w
       where w.machine_id = expire_laundry_turns.machine_id order by w.position limit 1;
     exit when not found;
-    deadline := greatest(available_since, head.joined_at) + interval '5 minutes';
+    deadline := greatest(available_since, head.joined_at) + interval '7 minutes';
     exit when deadline > checked_at;
     delete from public.laundry_waitlist where position = head.position;
     available_since := deadline;
@@ -77,7 +77,7 @@ begin
       select w.joined_at from public.laundry_waitlist w where w.machine_id = m.id
         order by w.position limit 1
     ) head on true
-    where greatest(m.ends_at, head.joined_at) + interval '5 minutes' <= checked_at
+    where greatest(m.ends_at, head.joined_at) + interval '7 minutes' <= checked_at
     order by m.id for update of m
   loop
     perform public.expire_laundry_turns(machine_id, clock_timestamp());
@@ -96,7 +96,7 @@ begin
       'queue_count', q.size,
       'my_position', q.my_position,
       'claim_until', case when q.size > 0 and (m.ends_at is null or m.ends_at <= checked_at)
-        then greatest(m.ends_at, q.head_joined_at) + interval '5 minutes' end
+        then greatest(m.ends_at, q.head_joined_at) + interval '7 minutes' end
     ) order by m.id)
   ) into result
   from public.laundry_machines m
