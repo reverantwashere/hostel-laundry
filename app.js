@@ -5,14 +5,23 @@ const machines = document.querySelector("#machines");
 const availability = document.querySelector("#availability");
 const feedback = document.querySelector("#feedback");
 const template = document.querySelector("#machine-template");
+const account = document.querySelector("#account");
+const signIn = document.querySelector("#sign-in");
+const signedIn = document.querySelector("#signed-in");
+const accountFeedback = document.querySelector("#account-feedback");
 const cards = new Map();
-const pending = new Set();
-let state = null;
+let client;
+let session;
+let state;
+let clockOffset = 0;
 let refreshing = false;
+let updating = false;
+let sessionVersion = 0;
+let updateVersion = 0;
 
 document.querySelector("#mode").textContent = shared
   ? "Shared laundry room · Status refreshes every 5 seconds."
-  : "Demo mode · Status is saved in this browser.";
+  : "Demo mode · Status is saved in this browser. Accounts and waitlists require a shared connection.";
 
 for (let id = 1; id <= 4; id += 1) {
   const card = template.content.firstElementChild.cloneNode(true);
@@ -21,7 +30,8 @@ for (let id = 1; id <= 4; id += 1) {
   card.querySelector(".release").setAttribute("aria-label", `Mark machine ${id} as free`);
   card.addEventListener("click", (event) => {
     const button = event.target.closest("button");
-    if (button) updateMachine(id, Number(button.dataset.minutes || 0));
+    if (!button) return;
+    updateMachine(id, button.dataset.action || "start", Number(button.dataset.minutes || 0));
   });
   machines.append(card);
   cards.set(id, card);
@@ -29,48 +39,61 @@ for (let id = 1; id <= 4; id += 1) {
 
 function render() {
   let free = 0;
-  const now = Date.now();
+  const now = Date.now() + clockOffset;
   for (const [id, card] of cards) {
-    const remaining = state ? Math.max(0, Date.parse(state[id]) - now || 0) : 0;
+    const row = state?.[id];
+    const remaining = Math.max(0, Date.parse(row?.ends_at) - now || 0);
     const busy = remaining > 0;
-    if (!busy) free += 1;
+    const queued = Boolean(row?.queue_count);
+    const position = row?.my_position;
+    const canAct = !shared || Boolean(session);
+    const reserved = !busy && queued;
+    const canStart = canAct && !busy && (!reserved || position === 1);
+    if (row && !busy && !reserved) free += 1;
+
     card.dataset.busy = busy;
-    card.querySelector(".badge").textContent = state ? (busy ? "Occupied" : "Free") : "Unknown";
-    card.querySelector(".detail").textContent = busy
-      ? `${Math.ceil(remaining / 60000)} min left`
-      : "Mark as occupied for";
-    card.querySelector(".durations").hidden = busy;
-    card.querySelector(".release").hidden = !busy;
-    for (const button of card.querySelectorAll("button")) {
-      button.disabled = !state || pending.has(id);
-    }
+    card.querySelector(".badge").textContent = !row ? "Unknown" : busy ? "Occupied" : reserved ? "Reserved" : "Free";
+    const detail = card.querySelector(".detail");
+    detail.hidden = !row;
+    detail.textContent = busy ? `${Math.ceil(remaining / 60000)} min left`
+      : canStart ? (reserved ? "Your turn. Choose a wash time." : "Mark as occupied for")
+      : reserved ? "Reserved for the next person" : "Sign in to start a wash";
+    card.querySelector(".durations").hidden = !row || !canStart;
+    card.querySelector(".release").hidden = !busy || !canAct || !row?.mine;
+
+    const queueInfo = card.querySelector(".queue-info");
+    queueInfo.hidden = !shared || !row || (!busy && !queued);
+    queueInfo.textContent = position ? `You’re #${position} on the waitlist`
+      : queued ? `${row.queue_count} waiting` : canAct ? "" : "Sign in to join the waitlist";
+
+    const queueAction = card.querySelector(".queue-action");
+    queueAction.hidden = !shared || !canAct || (!busy && !reserved) || (busy && row?.mine);
+    queueAction.dataset.action = position ? "leave" : "join";
+    queueAction.textContent = position ? "Leave waitlist" : "Join waitlist";
+    queueAction.setAttribute("aria-label", `${queueAction.textContent} for machine ${id}`);
+    for (const button of card.querySelectorAll("button")) button.disabled = !row || updating;
   }
   availability.textContent = state ? `${free} of 4 free` : "Status unavailable";
 }
 
-async function api(path, body) {
-  const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/${path}`, {
-    method: body ? "POST" : "GET",
-    headers: { apikey: supabaseKey, "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!response.ok) throw new Error("Unable to reach the laundry room database.");
-  return response.json();
-}
-
 function readLocal() {
-  return JSON.parse(localStorage.getItem(storageKey) || "{}");
+  const data = JSON.parse(localStorage.getItem(storageKey) || "{}");
+  return Object.fromEntries([...cards.keys()].map((id) => [id, { ends_at: data[id], mine: true }]));
 }
 
 async function refresh() {
-  if (refreshing || pending.size) return;
+  if (refreshing || updating || (shared && !client)) return;
   refreshing = true;
+  const version = sessionVersion;
+  const currentUpdate = updateVersion;
   try {
     if (shared) {
-      const rows = await api("laundry_machines?select=id,ends_at");
-      if (rows.length !== 4) throw new Error("Machine data is incomplete.");
-      if (pending.size) return;
-      state = Object.fromEntries(rows.map(({ id, ends_at }) => [id, ends_at]));
+      const started = Date.now();
+      const { data, error } = await client.rpc("laundry_status");
+      if (version !== sessionVersion || currentUpdate !== updateVersion) return;
+      if (error || data?.machines?.length !== 4) throw new Error("Machine data is unavailable.");
+      clockOffset = Date.parse(data.server_time) - (started + Date.now()) / 2;
+      state = Object.fromEntries(data.machines.map((row) => [row.id, row]));
     } else {
       state = readLocal();
     }
@@ -79,51 +102,109 @@ async function refresh() {
       delete feedback.dataset.connection;
     }
   } catch {
-    state = null;
-    feedback.textContent = "Couldn’t load machine status. Trying again shortly.";
+    feedback.textContent = "Couldn’t refresh machine status. Trying again shortly.";
     feedback.dataset.connection = "true";
   } finally {
     refreshing = false;
     render();
+    if (version !== sessionVersion || currentUpdate !== updateVersion) refresh();
   }
 }
 
-async function updateMachine(id, minutes) {
-  if (!state || pending.has(id)) return;
-  const expected = state[id] ?? null;
-  pending.add(id);
+async function updateMachine(id, action, minutes) {
+  if (!state || updating || (shared && !session)) return;
+  updating = true;
+  updateVersion += 1;
   feedback.textContent = "";
   delete feedback.dataset.connection;
   render();
-
   try {
     if (shared) {
-      const row = await api("rpc/set_laundry_machine", {
-        machine_id: id, duration_minutes: minutes, expected_end: expected,
+      const { error } = await client.rpc("laundry_update", {
+        machine_id: id, action, duration_minutes: minutes || null,
       });
-      state[id] = row.ends_at;
-      if (!row.changed) feedback.textContent = `Machine ${id} was already updated. Check its current status.`;
+      if (error) throw new Error(error.message);
     } else {
-      const latest = readLocal();
-      if ((latest[id] ?? null) !== expected) {
-        feedback.textContent = `Machine ${id} was already updated. Check its current status.`;
-      } else {
-        latest[id] = minutes ? new Date(Date.now() + minutes * 60000).toISOString() : null;
-        localStorage.setItem(storageKey, JSON.stringify(latest));
+      const latest = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      if (action === "start" && Date.parse(latest[id]) > Date.now()) {
+        throw new Error("This machine is already occupied.");
       }
-      state = latest;
+      latest[id] = action === "start" ? new Date(Date.now() + minutes * 60000).toISOString() : null;
+      localStorage.setItem(storageKey, JSON.stringify(latest));
     }
-  } catch {
-    feedback.textContent = `Couldn’t update machine ${id}. Please try again.`;
+  } catch (error) {
+    feedback.textContent = error.message || `Couldn’t update machine ${id}. Please try again.`;
   } finally {
-    pending.delete(id);
+    updating = false;
+    refresh();
     render();
   }
 }
 
+async function connect() {
+  account.hidden = false;
+  accountFeedback.textContent = "Connecting to accounts…";
+  try {
+    const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/+esm");
+    client = createClient(supabaseUrl, supabaseKey);
+    client.auth.onAuthStateChange((event, nextSession) => {
+      const changed = event === "INITIAL_SESSION" || session?.user.id !== nextSession?.user.id;
+      session = nextSession;
+      signIn.hidden = Boolean(session);
+      signedIn.hidden = !session;
+      document.querySelector("#account-email").textContent = session?.user.email || "";
+      if (changed) {
+        accountFeedback.textContent = "";
+        sessionVersion += 1;
+        state = null;
+        render();
+        setTimeout(refresh, 0);
+      }
+    });
+  } catch {
+    accountFeedback.textContent = "Couldn’t connect to accounts. Reload the page to try again.";
+  }
+}
+
+signIn.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = signIn.querySelector("button");
+  button.disabled = true;
+  accountFeedback.textContent = "Sending sign-in link…";
+  try {
+    const { error } = await client.auth.signInWithOtp({
+      email: document.querySelector("#email").value.trim(),
+      options: { emailRedirectTo: new URL("./", location.href).href },
+    });
+    accountFeedback.textContent = error ? error.message : "Check your email for a sign-in link.";
+  } catch {
+    accountFeedback.textContent = "Couldn’t send a sign-in link. Please try again.";
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#sign-out").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const { error } = await client.auth.signOut({ scope: "local" });
+    if (error) accountFeedback.textContent = error.message;
+  } catch {
+    accountFeedback.textContent = "Couldn’t sign out. Please try again.";
+  } finally {
+    button.disabled = false;
+  }
+});
+
 window.addEventListener("storage", (event) => {
   if (!shared && (event.key === storageKey || event.key === null)) refresh();
 });
-refresh();
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refresh();
+});
+render();
+if (shared) connect();
+else refresh();
 setInterval(refresh, 5000);
 setInterval(render, 1000);

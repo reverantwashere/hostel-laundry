@@ -51,3 +51,19 @@ footer, #feedback { font-size: .83rem; color: var(--muted); }
 footer { padding-bottom: 24px; }
 @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 470px) { .grid { grid-template-columns: 1fr; } .wrap { width: calc(100% - 28px); } }
+.account { margin-bottom: 24px; padding: 15px; border: 1px solid var(--border); border-radius: 12px; background: white; }
+.account label { display: block; margin-bottom: 7px; font-size: .84rem; font-weight: 700; }
+.account-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.account input { flex: 1 1 180px; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+.account button { padding-inline: 12px; }
+#account-email { overflow-wrap: anywhere; }
+#account-feedback, .queue-info { margin: 8px 0 0; color: var(--muted); font-size: .83rem; }
+#account-feedback:empty { display: none; }
+.queue-action { width: 100%; margin-top: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .card[data-busy="true"] .water { transform-origin: 50% -5px; animation: wash-spin 1.35s linear infinite; }
+  @keyframes wash-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+}

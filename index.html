@@ -7,7 +7,7 @@
   <title>Laundry Room</title>
   <link rel="stylesheet" href="./styles.css">
   <script src="./config.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script type="module" src="./app.js"></script>
 </head>
 <body>
   <header class="top"><div class="wrap brand"><span class="brand-icon" aria-hidden="true">✳</span> Hostel Laundry</div></header>
@@ -16,6 +16,20 @@
       <p class="eyebrow">THE HOSTEL</p>
       <h1 id="title">Laundry room<span>.</span></h1>
       <p class="subtitle">Check what’s free before you head downstairs.</p>
+    </section>
+    <section id="account" class="account" aria-label="Laundry account" hidden>
+      <form id="sign-in" hidden>
+        <label for="email">Email address</label>
+        <div class="account-row">
+          <input id="email" name="email" type="email" autocomplete="email" required>
+          <button type="submit">Email me a sign-in link</button>
+        </div>
+      </form>
+      <div id="signed-in" class="account-row" hidden>
+        <span id="account-email"></span>
+        <button id="sign-out" type="button">Sign out</button>
+      </div>
+      <p id="account-feedback" role="status"></p>
     </section>
     <section aria-labelledby="machines-title">
       <div class="section-head">
@@ -39,7 +53,9 @@
           <button type="button" data-minutes="30">30 min</button>
           <button type="button" data-minutes="45">45 min</button>
         </div>
-        <button type="button" class="release" hidden>Mark as free</button>
+        <button type="button" class="release" data-action="release" hidden>Mark as free</button>
+        <p class="queue-info" hidden></p>
+        <button type="button" class="queue-action" hidden></button>
       </div>
     </article>
   </template>
