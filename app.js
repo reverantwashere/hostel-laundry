@@ -32,7 +32,7 @@ document.querySelector("#mode").textContent = shared
   ? "Shared laundry room · Status refreshes every 5 seconds."
   : "Demo mode · Status is saved in this browser. Accounts and waitlists require a shared connection.";
 
-for (let id = 1; id <= 4; id += 1) {
+for (let id = 1; id <= 3; id += 1) {
   const card = template.content.firstElementChild.cloneNode(true);
   card.querySelector("h3").textContent = `Machine ${id}`;
   card.querySelector(".durations").setAttribute("aria-label", `Set occupied time for machine ${id}`);
@@ -80,6 +80,8 @@ function render() {
       : reserved ? "Reserved for the next person" : "Sign in to start a wash";
     card.querySelector(".durations").hidden = !row || !canStart;
     card.querySelector(".release").hidden = !busy || !canAct || !row?.mine;
+    const extendWindow = canAct && busy && row?.mine && remaining <= 5 * 60000;
+    card.querySelector(".extend").hidden = !extendWindow;
 
     const queueInfo = card.querySelector(".queue-info");
     queueInfo.hidden = !shared || !row || (!busy && !queued);
@@ -102,7 +104,7 @@ function render() {
     : "";
   turnNotice.hidden = !notice;
   if (turnNotice.textContent !== notice) turnNotice.textContent = notice;
-  availability.textContent = state ? `${free} of 4 free` : "Status unavailable";
+  availability.textContent = state ? `${free} of 3 free` : "Status unavailable";
 }
 
 function formatTime(milliseconds) {
@@ -162,7 +164,7 @@ async function refresh() {
       const started = Date.now();
       const { data, error } = await client.rpc("laundry_status");
       if (version !== sessionVersion || currentUpdate !== updateVersion) return;
-      if (error || data?.machines?.length !== 4) throw new Error("Machine data is unavailable.");
+      if (error || data?.machines?.length !== 3) throw new Error("Machine data is unavailable.");
       clockOffset = Date.parse(data.server_time) - (started + Date.now()) / 2;
       state = Object.fromEntries(data.machines.map((row) => [row.id, row]));
     } else {
@@ -197,10 +199,18 @@ async function updateMachine(id, action, minutes) {
       if (error) throw new Error(error.message);
     } else {
       const latest = JSON.parse(localStorage.getItem(storageKey) || "{}");
-      if (action === "start" && Date.parse(latest[id]) > Date.now()) {
-        throw new Error("This machine is already occupied.");
+      if (action === "start") {
+        if (Date.parse(latest[id]) > Date.now()) throw new Error("This machine is already occupied.");
+        latest[id] = new Date(Date.now() + minutes * 60000).toISOString();
+      } else if (action === "extend") {
+        const end = Date.parse(latest[id]);
+        if (!end || end <= Date.now() || end - Date.now() > 5 * 60000) {
+          throw new Error("The extension window has not opened.");
+        }
+        latest[id] = new Date(end + 10 * 60000).toISOString();
+      } else if (action === "release") {
+        latest[id] = null;
       }
-      latest[id] = action === "start" ? new Date(Date.now() + minutes * 60000).toISOString() : null;
       localStorage.setItem(storageKey, JSON.stringify(latest));
     }
   } catch (error) {

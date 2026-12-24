@@ -105,7 +105,7 @@
     </section>
     <section class="tour-launcher" aria-labelledby="tour-launcher-title">
       <h2 id="tour-launcher-title">Guided tour</h2>
-      <p class="tour-launcher-text">Explore how the dashboard works with a short visual walkthrough. All tour data is simulated.</p>
+      <p class="tour-launcher-text">Explore how the dashboard works by stepping through the real page sections.</p>
       <button type="button" id="tour-open">Take the guided tour</button>
     </section>
     <footer id="mode"></footer>
@@ -123,6 +123,7 @@
           <button type="button" data-minutes="45">45 min</button>
         </div>
         <button type="button" class="release" data-action="release" hidden>Mark as free</button>
+        <button type="button" class="extend" data-action="extend" hidden>Extend 10 min</button>
         <p class="queue-info" hidden></p>
         <button type="button" class="queue-action" hidden></button>
       </div>
@@ -132,7 +133,7 @@
     <div class="tour-card">
       <div class="tour-header">
         <h2 id="tour-title">Guided tour</h2>
-        <span id="tour-progress" aria-live="polite">Step 1 of 14</span>
+        <span id="tour-progress" aria-live="polite">Step 1 of 6</span>
       </div>
       <div id="tour-stage" class="tour-stage" aria-live="polite"></div>
       <p id="tour-text" class="tour-text"></p>

@@ -9,7 +9,7 @@ alter table public.laundry_machines
   add column if not exists occupied_by uuid references auth.users(id) on delete set null;
 
 insert into public.laundry_machines (id)
-values (1), (2), (3), (4)
+values (1), (2), (3)
 on conflict (id) do nothing;
 
 create table if not exists public.laundry_waitlist (
@@ -163,6 +163,19 @@ begin
         set occupied_by = viewer, ends_at = current_time_at_lock + make_interval(mins => duration_minutes)
         where id = machine.id;
       delete from public.laundry_waitlist w where w.machine_id = machine.id and w.user_id = viewer;
+    when 'extend' then
+      if machine.occupied_by is distinct from viewer then
+        raise exception 'Only the current user can extend this wash.';
+      end if;
+      if machine.ends_at is null or machine.ends_at <= current_time_at_lock then
+        raise exception 'This machine is already free.';
+      end if;
+      if current_time_at_lock <= machine.ends_at - interval '5 minutes' then
+        raise exception 'The extension window has not opened.';
+      end if;
+      update public.laundry_machines
+        set ends_at = machine.ends_at + interval '10 minutes'
+        where id = machine.id;
     when 'release' then
       if not busy or machine.occupied_by is distinct from viewer then
         raise exception 'Only the current user can end this wash early.';
